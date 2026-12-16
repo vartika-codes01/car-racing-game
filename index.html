@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Neon Racer - Car Racing Game</title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background: #10131c;
+    color: white;
+    font-family: Arial, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 15px;
+}
+
+.game-container {
+    width: 100%;
+    max-width: 440px;
+    text-align: center;
+}
+
+h1 {
+    color: #00e5ff;
+    margin-bottom: 8px;
+    letter-spacing: 3px;
+}
+
+.subtitle {
+    color: #aab3c5;
+    font-size: 13px;
+    margin-bottom: 15px;
+}
+
+.scoreboard {
+    display: flex;
+    justify-content: space-between;
+    background: #202737;
+    padding: 12px 20px;
+    border-radius: 10px;
+    margin-bottom: 12px;
+    font-size: 16px;
+}
+
+.scoreboard span {
+    color: #00e5ff;
+    font-weight: bold;
+}
+
+.game-area {
+    position: relative;
+    width: 100%;
+    height: min(65vh, 600px);
+    min-height: 350px;
+    background: #222;
+    border: 3px solid #00e5ff;
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(8, 12, 22, 0.88);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+    z-index: 2;
+}
+
+.overlay h2 {
+    color: #00e5ff;
+    font-size: 30px;
+    margin-bottom: 12px;
+}
+
+.overlay p {
+    color: #ddd;
+    line-height: 1.7;
+    font-size: 14px;
+    margin-bottom: 20px;
+}
+
+button {
+    border: none;
+    padding: 12px 25px;
+    border-radius: 8px;
+    background: #00d9f5;
+    color: #10131c;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.2s;
+    touch-action: manipulation;
+}
+
+button:hover {
+    background: #72efff;
+    transform: scale(1.04);
+}
+
+.game-buttons {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    margin-top: 12px;
+}
+
+.game-buttons button {
+    flex: 1;
+}
+
+.pause-btn {
+    background: #ffca28;
+}
+
+.mobile-controls {
+    display: flex;
+    justify-content: center;
+    gap: 35px;
+    margin-top: 15px;
+}
+
+.mobile-controls button {
+    width: 90px;
+    height: 55px;
+    font-size: 25px;
+    background: #293448;
+    color: white;
+    border: 2px solid #00e5ff;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.instructions {
+    margin-top: 15px;
+    font-size: 12px;
+    color: #929caf;
+    line-height: 1.6;
+}
+
+.hidden {
+    display: none !important;
+}
+
+@media (max-width: 480px) {
+    body {
+        padding: 10px;
+        align-items: flex-start;
+    }
+
+    .game-area {
+        height: 60vh;
+        min-height: 350px;
+    }
+
+    h1 {
+        font-size: 25px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="game-container">
+
+    <h1>🏎 NEON RACER</h1>
+    <p class="subtitle">Dodge the traffic. Beat your high score!</p>
+
+    <div class="scoreboard">
+        <div>Score: <span id="score">0</span></div>
+        <div>Best: <span id="best">0</span></div>
+        <div>Speed: <span id="speed">1</span></div>
+    </div>
+
+    <div class="game-area">
+
+        <canvas id="gameCanvas"></canvas>
+
+        <div class="overlay" id="startScreen">
+            <h2>NEON RACER</h2>
+            <p>
+                Ready to race?<br><br>
+                ⬅️ Move left<br>
+                ➡️ Move right<br><br>
+                Avoid enemy cars and survive as long as possible!
+            </p>
+            <button id="startBtn">START GAME</button>
+        </div>
+
+        <div class="overlay hidden" id="pauseScreen">
+            <h2>PAUSED</h2>
+            <p>Take a breath. Your race is waiting!</p>
+            <button id="resumeBtn">RESUME</button>
+        </div>
+
+        <div class="overlay hidden" id="gameOverScreen">
+            <h2>GAME OVER!</h2>
+            <p>
+                Your final score:<br>
+                <strong id="finalScore" style="color:#00e5ff;font-size:28px">0</strong>
+                <br><br>
+                Better luck next time!
+            </p>
+            <button id="restartBtn">RESTART</button>
+        </div>
+
+    </div>
+
+    <div class="game-buttons">
+        <button id="pauseBtn" class="pause-btn">⏸ PAUSE</button>
+    </div>
+
+    <div class="mobile-controls">
+        <button id="leftBtn">⬅️</button>
+        <button id="rightBtn">➡️</button>
+    </div>
+
+    <p class="instructions">
+        KEYBOARD: Use LEFT and RIGHT arrow keys to drive.<br>
+        MOBILE: Use the on-screen arrow buttons.<br>
+        Avoid enemy cars to keep racing!
+    </p>
+
+</div>
+
+<script>
+
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+const scoreDisplay = document.getElementById("score");
+const bestDisplay = document.getElementById("best");
+const speedDisplay = document.getElementById("speed");
+
+const startScreen = document.getElementById("startScreen");
+const pauseScreen = document.getElementById("pauseScreen");
+const gameOverScreen = document.getElementById("gameOverScreen");
+
+const LANES = 3;
+
+let width, height;
+let laneWidth;
+let roadLeft;
+
+let player;
+let enemies = [];
+
+let score = 0;
+let best = Number(localStorage.getItem("neonBest")) || 0;
+let speed = 3;
+
+let running = false;
+let paused = false;
+
+let roadOffset = 0;
+let spawnTimer = 0;
+let lastTime = 0;
+let animationId = null;
+
+bestDisplay.textContent = best;
+
+// Canvas sizing
+function resizeCanvas() {
+
+    const rect = canvas.getBoundingClientRect();
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    width = rect.width;
+    height = rect.height;
+
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    roadLeft = width * 0.10;
+    laneWidth = width * 0.80 / LANES;
+
+    if (player) {
+        player.y = height - 105;
+        player.x = roadLeft + player.lane * laneWidth + laneWidth / 2;
+    }
+
+    drawGame();
+}
+
+window.addEventListener("resize", resizeCanvas);
+
+// Player setup
+function createPlayer() {
+
+    player = {
+        lane: 1,
+        x: roadLeft + laneWidth * 1.5,
+        y: height - 105,
+        width: laneWidth * 0.48,
+        height: 65,
+        color: "#00e5ff"
+    };
+}
+
+// Reset game
+function resetGame() {
+
+    score = 0;
+    speed = 3;
+    enemies = [];
+    roadOffset = 0;
+    spawnTimer = 0;
+
+    createPlayer();
+
+    updateScore();
+    drawGame();
+}
+
+// Score update
+function updateScore() {
+
+    scoreDisplay.textContent = Math.floor(score);
+    speedDisplay.textContent = Math.floor(speed / 3);
+    bestDisplay.textContent = best;
+}
+
+// Draw road
+function drawRoad() {
+
+    // Grass
+    ctx.fillStyle = "#174d32";
+    ctx.fillRect(0, 0, width, height);
+
+    // Road
+    ctx.fillStyle = "#343a40";
+    ctx.fillRect(roadLeft, 0, laneWidth * LANES, height);
+
+    // Road borders
+    ctx.fillStyle = "#eeeeee";
+
+    ctx.fillRect(roadLeft - 4, 0, 4, height);
+    ctx.fillRect(roadLeft + laneWidth * LANES, 0, 4, height);
+
+    // Lane markings
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 3;
+    ctx.setLineDash([30, 25]);
+
+    ctx.lineDashOffset = -roadOffset;
+
+    for (let i = 1; i < LANES; i++) {
+
+        let x = roadLeft + laneWidth * i;
+
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, height);
+        ctx.stroke();
+    }
+
+    ctx.setLineDash([]);
+}
+
+// Draw car
+function drawCar(car, color) {
+
+    const x = car.x;
+    const y = car.y;
+    const w = car.width;
+    const h = car.height;
+
+    // Wheels
+    ctx.fillStyle = "#111";
+
+    ctx.fillRect(x - w * 0.55, y + h * 0.15, w * 0.18, h * 0.25);
+    ctx.fillRect(x + w * 0.37, y + h * 0.15, w * 0.18, h * 0.25);
+
+    ctx.fillRect(x - w * 0.55, y + h * 0.65, w * 0.18, h * 0.25);
+    ctx.fillRect(x + w * 0.37, y + h * 0.65, w * 0.18, h * 0.25);
+
+    // Main body
+    ctx.fillStyle = color;
+
+    ctx.beginPath();
+
+    ctx.roundRect(
+        x - w / 2,
+        y,
+        w,
+        h,
+        8
+    );
+
+    ctx.fill();
+
+    // Windows
+    ctx.fillStyle = "#b8e6f5";
+
+    ctx.beginPath();
+
+    ctx.roundRect(
+        x - w * 0.32,
+        y + h * 0.19,
+        w * 0.64,
+        h * 0.23,
+        5
+    );
+
+    ctx.fill();
+
+    // Front windshield
+    ctx.fillStyle = "#152d40";
+
+    ctx.fillRect(
+        x - w * 0.30,
+        y + h * 0.49,
+        w * 0.60,
+        h * 0.17
+    );
+
+    // Headlights
+    ctx.fillStyle = "#ffff99";
+
+    ctx.fillRect(x - w * 0.38, y + h * 0.03, w * 0.20, 5);
+    ctx.fillRect(x + w * 0.18, y + h * 0.03, w * 0.20, 5);
+
+}
+
+// Create enemy
+function createEnemy() {
+
+    const lane = Math.floor(Math.random() * LANES);
+
+    const colors = [
+        "#ff4757",
+        "#ffa502",
+        "#a55eea",
+        "#2ed573",
+        "#ff6b81"
+    ];
+
+    enemies.push({
+
+        lane: lane,
+
+        x: roadLeft + lane * laneWidth + laneWidth / 2,
+
+        y: -80,
+
+        width: laneWidth * 0.48,
+
+        height: 65,
+
+        color: colors[Math.floor(Math.random() * colors.length)],
+
+        passed: false
+
+    });
+}
+
+// Move player
+function movePlayer(direction) {
+
+    if (!running || paused) return;
+
+    player.lane += direction;
+
+    player.lane = Math.max(0, Math.min(LANES - 1, player.lane));
+
+    player.x = roadLeft + player.lane * laneWidth + laneWidth / 2;
+}
+
+// Keyboard controls
+document.addEventListener("keydown", function(event) {
+
+    if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        movePlayer(-1);
+    }
+
+    if (event.key === "ArrowRight") {
+        event.preventDefault();
+        movePlayer(1);
+    }
+
+    if (event.key === "Escape" && running) {
+        togglePause();
+    }
+
+});
+
+// Mobile controls
+document.getElementById("leftBtn").addEventListener("pointerdown", function(event) {
+    event.preventDefault();
+    movePlayer(-1);
+});
+
+document.getElementById("rightBtn").addEventListener("pointerdown", function(event) {
+    event.preventDefault();
+    movePlayer(1);
+});
+
+// Collision detection
+function checkCollision(a, b) {
+
+    const padding = 8;
+
+    return (
+
+        a.x - a.width / 2 + padding < b.x + b.width / 2 - padding &&
+
+        a.x + a.width / 2 - padding > b.x - b.width / 2 + padding &&
+
+        a.y + padding < b.y + b.height - padding &&
+
+        a.y + a.height - padding > b.y + padding
+
+    );
+}
+
+// Update game
+function update(deltaTime) {
+
+    const dt = Math.min(deltaTime / 16.67, 2);
+
+    speed += 0.0015 * dt;
+
+    roadOffset += speed * dt;
+
+    score += 0.08 * dt;
+
+    // Spawn enemies
+    spawnTimer += dt;
+
+    const spawnInterval = Math.max(35, 90 - speed * 8);
+
+    if (spawnTimer > spawnInterval) {
+
+        createEnemy();
+
+        spawnTimer = 0;
+    }
+
+    // Move enemies
+    for (let i = enemies.length - 1; i >= 0; i--) {
+
+        const enemy = enemies[i];
+
+        enemy.y += speed * dt;
+
+        // Collision
+        if (checkCollision(player, enemy)) {
+
+            endGame();
+            return;
+        }
+
+        // Passed enemy
+        if (!enemy.passed && enemy.y > player.y + player.height) {
+
+            enemy.passed = true;
+
+            score += 10;
+        }
+
+        // Remove old enemies
+        if (enemy.y > height + 100) {
+
+            enemies.splice(i, 1);
+        }
+
+    }
+
+    updateScore();
+}
+
+// Draw everything
+function drawGame() {
+
+    if (!width || !height) return;
+
+    drawRoad();
+
+    // Player
+    if (player) {
+        drawCar(player, player.color);
+    }
+
+    // Enemies
+    enemies.forEach(enemy => {
+        drawCar(enemy, enemy.color);
+    });
+
+}
+
+// Main animation loop
+function gameLoop(timestamp) {
+
+    if (!running || paused) return;
+
+    const deltaTime = lastTime ? timestamp - lastTime : 16.67;
+
+    lastTime = timestamp;
+
+    update(deltaTime);
+
+    drawGame();
+
+    if (running && !paused) {
+        animationId = requestAnimationFrame(gameLoop);
+    }
+}
+
+// Start game
+function startGame() {
+
+    cancelAnimationFrame(animationId);
+
+    resetGame();
+
+    running = true;
+    paused = false;
+
+    startScreen.classList.add("hidden");
+    pauseScreen.classList.add("hidden");
+    gameOverScreen.classList.add("hidden");
+
+    document.getElementById("pauseBtn").textContent = "⏸ PAUSE";
+
+    lastTime = 0;
+
+    animationId = requestAnimationFrame(gameLoop);
+}
+
+// Pause game
+function togglePause() {
+
+    if (!running) return;
+
+    paused = !paused;
+
+    if (paused) {
+
+        cancelAnimationFrame(animationId);
+
+        pauseScreen.classList.remove("hidden");
+
+        document.getElementById("pauseBtn").textContent = "▶ RESUME";
+
+    } else {
+
+        pauseScreen.classList.add("hidden");
+
+        document.getElementById("pauseBtn").textContent = "⏸ PAUSE";
+
+        lastTime = 0;
+
+        animationId = requestAnimationFrame(gameLoop);
+
+    }
+
+}
+
+// Game over
+function endGame() {
+
+    running = false;
+
+    cancelAnimationFrame(animationId);
+
+    const final = Math.floor(score);
+
+    document.getElementById("finalScore").textContent = final;
+
+    if (final > best) {
+
+        best = final;
+
+        localStorage.setItem("neonBest", best);
+
+    }
+
+    updateScore();
+
+    gameOverScreen.classList.remove("hidden");
+
+}
+
+// Button events
+document.getElementById("startBtn").addEventListener("click", startGame);
+
+document.getElementById("restartBtn").addEventListener("click", startGame);
+
+document.getElementById("resumeBtn").addEventListener("click", togglePause);
+
+document.getElementById("pauseBtn").addEventListener("click", togglePause);
+
+// Initial setup
+resizeCanvas();
+
+createPlayer();
+
+drawGame();
+
+</script>
+
+</body>
+</html>
